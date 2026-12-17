@@ -41,7 +41,6 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
   // Render the board grid and stones
   const renderBoard = () => {
     const cells = [];
-    const stoneSize = `calc(100% / ${boardSize})`;
     
     for (let y = 0; y < boardSize; y++) {
       for (let x = 0; x < boardSize; x++) {
@@ -92,8 +91,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
         cells.push(
           <div 
             key={`${x}-${y}`}
-            className="relative"
-            style={{ width: stoneSize, height: stoneSize }}
+            className="relative w-full h-full"
             onClick={() => handlePlaceStone(x, y)}
           >
             {/* Grid lines */}
