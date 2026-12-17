@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useGameStore } from './store/gameStore';
 import GameBoard from './components/GameBoard';
 import GameControls from './components/GameControls';
@@ -7,6 +7,12 @@ import Header from './components/Header';
 
 function App() {
   const { boardSize, theme } = useGameStore();
+
+  // Tell the browser which theme the page is showing, so it doesn't apply
+  // its own forced dark mode on top of it.
+  useEffect(() => {
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
   return (
     <div className={`min-h-screen ${

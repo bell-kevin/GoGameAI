@@ -11,6 +11,15 @@ const cloneBoard = (board: StoneColor[][]): StoneColor[][] => {
   return board.map(row => [...row]);
 };
 
+
+// Start in the theme the device asks for, so a phone in dark mode gets the
+// game's own dark theme instead of the browser repainting the light one.
+function prefersDarkTheme(): boolean {
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 const initialState: GameState = {
   board: createEmptyBoard(19),
   currentTurn: 'black',
@@ -29,7 +38,7 @@ const initialState: GameState = {
   isAiThinking: false,
   showTutorial: false,
   tutorialStep: 0,
-  theme: 'light',
+  theme: prefersDarkTheme() ? 'dark' : 'light',
   aiTimeoutId: null
 };
 
