@@ -1,6 +1,8 @@
 <a name="readme-top"></a>
 
-#
+# Go Game with AI
+
+Play it here: <https://bell-kevin.github.io/GoGameAI/>
 
 ![p](https://github.com/bell-kevin/AiGoGame/blob/main/Screenshots/Screenshot%202025-05-08%20221955.png)
 
