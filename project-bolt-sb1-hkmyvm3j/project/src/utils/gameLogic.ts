@@ -142,7 +142,6 @@ export const findCaptures = (
   coordinate: Coordinate, 
   color: StoneColor
 ): Coordinate[] => {
-  const [x, y] = coordinate;
   const captures: Coordinate[] = [];
   const oppositeColor = color === 'black' ? 'white' : 'black';
   

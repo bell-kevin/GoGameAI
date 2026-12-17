@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { BoardSize, Coordinate, Difficulty, GameState, Move, StoneColor, Theme } from '../types/game';
-import { checkLegalMove, findCaptures, getAdjacentIntersections, getEmptyIntersections, calculateTerritory } from '../utils/gameLogic';
+import { BoardSize, Coordinate, Difficulty, GameState, Move, StoneColor } from '../types/game';
+import { checkLegalMove, findCaptures, calculateTerritory } from '../utils/gameLogic';
 import { generateAiMove } from '../utils/aiPlayer';
 
 const createEmptyBoard = (size: BoardSize): StoneColor[][] => {

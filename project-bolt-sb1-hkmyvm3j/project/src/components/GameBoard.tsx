@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { BoardSize, Coordinate, StoneColor } from '../types/game';
+import { BoardSize } from '../types/game';
 import Stone from './Stone';
 import { useGameStore } from '../store/gameStore';
 
