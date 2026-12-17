@@ -51,7 +51,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
         // Grid lines run through the middle of each cell, so stones and
         // star points sit on the intersections. At the board's edges a
         // line stops at the middle instead of running past it.
-        const lineColor = theme === 'dark' ? 'bg-stone-300/80' : 'bg-black/60';
+        const lineColor = 'bg-black/60';
         const horizontalLine = {
           left: x === 0 ? '50%' : '0',
           right: x === boardSize - 1 ? '50%' : '0',
@@ -106,9 +106,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
             
             {/* Hoshi (star) points */}
             {isHoshi && (
-              <div className={`absolute w-2.5 h-2.5 rounded-full ${
-                theme === 'dark' ? 'bg-stone-300' : 'bg-board-border'
-              } transform -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2 pointer-events-none`} />
+              <div className="absolute w-2.5 h-2.5 rounded-full bg-board-border transform -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2 pointer-events-none" />
             )}
             
             {/* Territory markers */}
@@ -142,7 +140,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
     <div 
       className={`relative ${boardSizeClass} ${
         theme === 'dark' 
-          ? 'bg-stone-700 border-stone-900' 
+          ? 'bg-board-dark border-board-border' 
           : 'bg-board-light border-board-border'
       } border-4 rounded-sm shadow-lg grid`}
       style={{
