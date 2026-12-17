@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { BoardSize, Difficulty } from '../types/game';
-import { Menu, ChevronDown, Play, SkipForward, Flag, HelpCircle, Award, X, ArrowLeft, Sun, Moon } from 'lucide-react';
+import { ChevronDown, Play, SkipForward, Flag, HelpCircle, Award, X, ArrowLeft, Sun, Moon } from 'lucide-react';
 
 const tutorialSteps = [
   "Welcome to Go! Let's learn how to play. Click 'Next' to continue.",
@@ -20,7 +20,6 @@ const GameControls: React.FC = () => {
     setDifficulty, 
     difficulty, 
     toggleTerritoryView, 
-    setBoardSize, 
     boardSize,
     gameOver,
     currentTurn,
