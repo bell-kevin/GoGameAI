@@ -49,12 +49,18 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
         const stoneColor = board[y][x];
         const territoryColor = showTerritory && territoryMap ? territoryMap[y][x] : null;
         
-        // Calculate grid line classes
-        let gridLineClasses = `absolute inset-0 pointer-events-none ${
-          theme === 'dark' 
-            ? 'bg-board-pattern-dark' 
-            : 'bg-board-pattern'
-        }`;
+        // Grid lines run through the middle of each cell, so stones and
+        // star points sit on the intersections. At the board's edges a
+        // line stops at the middle instead of running past it.
+        const lineColor = theme === 'dark' ? 'bg-stone-300/80' : 'bg-black/60';
+        const horizontalLine = {
+          left: x === 0 ? '50%' : '0',
+          right: x === boardSize - 1 ? '50%' : '0',
+        };
+        const verticalLine = {
+          top: y === 0 ? '50%' : '0',
+          bottom: y === boardSize - 1 ? '50%' : '0',
+        };
         
         // Determine if this is a hoshi (star) point
         const isHoshi = (() => {
@@ -91,7 +97,14 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
             onClick={() => handlePlaceStone(x, y)}
           >
             {/* Grid lines */}
-            <div className={gridLineClasses}></div>
+            <div
+              className={`absolute top-1/2 h-px -translate-y-1/2 pointer-events-none ${lineColor}`}
+              style={horizontalLine}
+            />
+            <div
+              className={`absolute left-1/2 w-px -translate-x-1/2 pointer-events-none ${lineColor}`}
+              style={verticalLine}
+            />
             
             {/* Hoshi (star) points */}
             {isHoshi && (
@@ -137,7 +150,6 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
       style={{
         gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
         gridTemplateRows: `repeat(${boardSize}, 1fr)`,
-        backgroundSize: `calc(100% / ${boardSize - 1}) calc(100% / ${boardSize - 1})`,
       }}
     >
       {renderBoard()}
@@ -160,16 +172,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
             display: ${currentTurn === 'black' && !gameOver && !isAiThinking ? 'block' : 'none'};
           }
         }
-        
-        .bg-board-pattern {
-          background-image: linear-gradient(to right, rgba(0, 0, 0, 0.2) 1px, transparent 1px),
-                          linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 1px, transparent 1px);
-        }
-        
-        .bg-board-pattern-dark {
-          background-image: linear-gradient(to right, rgba(255, 255, 255, 0.2) 1px, transparent 1px),
-                          linear-gradient(to bottom, rgba(255, 255, 255, 0.2) 1px, transparent 1px);
-        }
+
       `}</style>
       
       {/* Loading overlay when AI is thinking */}
