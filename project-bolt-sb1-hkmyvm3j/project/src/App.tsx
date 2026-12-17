@@ -9,9 +9,11 @@ function App() {
   const { boardSize, theme } = useGameStore();
 
   // Tell the browser which theme the page is showing, so it doesn't apply
-  // its own forced dark mode on top of it.
+  // its own forced dark mode on top of it, and switch on the dark: styles
+  // (Tailwind's darkMode is 'class').
   useEffect(() => {
     document.documentElement.style.colorScheme = theme;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
   return (
