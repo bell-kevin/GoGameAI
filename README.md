@@ -4,13 +4,9 @@
 
 Play it here: <https://bell-kevin.github.io/GoGameAI/>
 
-![p](https://github.com/bell-kevin/AiGoGame/blob/main/Screenshots/Screenshot%202025-05-08%20221955.png)
+![Game controls in dark mode](Screenshots/controls-dark-mode.png)
 
-![p](https://github.com/bell-kevin/AiGoGame/blob/main/Screenshots/Screenshot%202025-05-08%20222026.png)
-
-![p](https://github.com/bell-kevin/AiGoGame/blob/main/Screenshots/Screenshot%202025-05-08%20222114.png)
-
-![p](https://github.com/bell-kevin/AiGoGame/blob/main/Screenshots/Screenshot%202025-05-08%20222156.png)
+![Wood board with stones in dark mode](Screenshots/board-dark-mode.png)
 
 --------------------------------------------------------------------------------------------------------------------------
 == We're Using GitHub Under Protest ==
