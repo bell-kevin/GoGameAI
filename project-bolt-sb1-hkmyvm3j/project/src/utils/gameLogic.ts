@@ -1,4 +1,4 @@
-import { BoardSize, Coordinate, StoneColor } from '../types/game';
+import type { Coordinate, StoneColor } from '../types/game';
 
 // Check if a stone at the given coordinate would have any liberties
 export const hasLiberties = (board: StoneColor[][], coordinate: Coordinate): boolean => {
@@ -224,7 +224,11 @@ export const getEmptyIntersections = (board: StoneColor[][]): Coordinate[] => {
   return empty;
 };
 
-// Calculate territory
+// Calculate territory.
+//
+// Each connected region of empty points is looked at as a whole: it is a
+// side's territory only when every stone bordering it is that side's. A
+// region that touches both colours, or no stones at all, is neutral (dame).
 export const calculateTerritory = (board: StoneColor[][]) => {
   const size = board.length;
   
@@ -242,76 +246,40 @@ export const calculateTerritory = (board: StoneColor[][]) => {
   let blackTerritory = 0;
   let whiteTerritory = 0;
   
-  // Helper function to check if territory belongs to a color
-  const floodFillTerritory = (x: number, y: number): { color: StoneColor, points: Coordinate[] } => {
-    if (x < 0 || y < 0 || x >= size || y >= size || visited[y][x]) {
-      return { color: null, points: [] };
-    }
-    
-    // If we hit a stone, return its color (not territory)
-    if (board[y][x] !== null) {
-      return { color: board[y][x], points: [] };
-    }
-    
-    visited[y][x] = true;
-    const points: Coordinate[] = [[x, y]];
-    
-    // Set to track which colors surround this territory
-    const surroundingColors = new Set<StoneColor>();
-    
-    // Check each direction
-    const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    
-    for (const [dx, dy] of directions) {
-      const nx = x + dx;
-      const ny = y + dy;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (board[y][x] !== null || visited[y][x]) continue;
       
-      if (nx >= 0 && ny >= 0 && nx < size && ny < size) {
-        if (board[ny][nx] !== null) {
-          // This is a stone, add to surrounding colors
-          surroundingColors.add(board[ny][nx]);
-        } else if (!visited[ny][nx]) {
-          // Continue flood fill
-          const result = floodFillTerritory(nx, ny);
-          points.push(...result.points);
-          
-          if (result.color) {
-            surroundingColors.add(result.color);
+      // Collect the whole empty region and the colours of the stones around it
+      const points: Coordinate[] = [];
+      const borders = new Set<StoneColor>();
+      const stack: Coordinate[] = [[x, y]];
+      visited[y][x] = true;
+      
+      while (stack.length > 0) {
+        const point = stack.pop()!;
+        points.push(point);
+        
+        for (const [nx, ny] of getAdjacentIntersections(board, point)) {
+          const stone = board[ny][nx];
+          if (stone !== null) {
+            borders.add(stone);
+          } else if (!visited[ny][nx]) {
+            visited[ny][nx] = true;
+            stack.push([nx, ny]);
           }
         }
       }
-    }
-    
-    // If only one color surrounds this area, it's territory for that color
-    if (surroundingColors.size === 1) {
-      return { 
-        color: surroundingColors.has('black') ? 'black' : 'white', 
-        points 
-      };
-    }
-    
-    // Neutral territory or contested
-    return { color: null, points };
-  };
-  
-  // Check each empty intersection
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (board[y][x] === null && !visited[y][x]) {
-        const { color, points } = floodFillTerritory(x, y);
-        
-        if (color === 'black') {
-          blackTerritory += points.length;
-          points.forEach(([px, py]) => {
-            territory[py][px] = 'black';
-          });
-        } else if (color === 'white') {
-          whiteTerritory += points.length;
-          points.forEach(([px, py]) => {
-            territory[py][px] = 'white';
-          });
-        }
+      
+      // Only a region bordered by one colour alone belongs to that colour
+      if (borders.size !== 1) continue;
+      const owner = borders.has('black') ? 'black' : 'white';
+      
+      for (const [px, py] of points) {
+        territory[py][px] = owner;
       }
+      if (owner === 'black') blackTerritory += points.length;
+      else whiteTerritory += points.length;
     }
   }
   
