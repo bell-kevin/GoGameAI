@@ -89,7 +89,20 @@ export const findGroup = (
   return group;
 };
 
-// Check if a move is legal
+// Whether two boards have the same stone on every intersection
+const sameBoard = (a: StoneColor[][], b: StoneColor[][]): boolean =>
+  a.length === b.length && a.every((row, y) => row.every((stone, x) => stone === b[y][x]));
+
+// Check if a move is legal.
+//
+// The move is played out in full first: the stone goes down and any opponent
+// groups it leaves without a liberty come off. Only then can the two rules
+// below be judged, because a capture is what decides both of them.
+// - Suicide: the stone's own group must have a liberty once the captures are
+//   gone, so a move into a surrounded point is legal exactly when it captures.
+// - Ko: the board may not go back to how it stood before the opponent's last
+//   move (previousBoard), so a single stone that has just captured a single
+//   stone cannot be taken straight back.
 export const checkLegalMove = (
   board: StoneColor[][], 
   coordinate: Coordinate, 
@@ -99,72 +112,28 @@ export const checkLegalMove = (
   const [x, y] = coordinate;
   
   // Can't play outside the board or on a stone
-  if (x < 0 || y < 0 || x >= board.length || y >= board.length || board[y][x] !== null) {
+  if (!color || x < 0 || y < 0 || x >= board.length || y >= board.length || board[y][x] !== null) {
     return false;
   }
   
-  // Place the stone temporarily
+  // Play the move out: place the stone, then remove what it captures
   const newBoard = board.map(row => [...row]);
   newBoard[y][x] = color;
-  
-  // Check if the stone has liberties
-  if (hasLiberties(newBoard, coordinate)) {
-    return true;
+  for (const [cx, cy] of findCaptures(newBoard, coordinate, color)) {
+    newBoard[cy][cx] = null;
   }
   
-  // If it doesn't have liberties, check if it captures any opponent stones
-  const adjacent = getAdjacentIntersections(board, coordinate);
-  const opponentColor = color === 'black' ? 'white' : 'black';
-  
-  for (const [ax, ay] of adjacent) {
-    if (board[ay][ax] === opponentColor) {
-      const adjacentGroup = findGroup(board, [ax, ay]);
-      
-      let hasLibertiesOtherThanPlacement = false;
-      
-      for (const [gx, gy] of adjacentGroup) {
-        const groupAdjacent = getAdjacentIntersections(board, [gx, gy]);
-        
-        for (const [gadx, gady] of groupAdjacent) {
-          // Skip the placement point
-          if (gadx === x && gady === y) continue;
-          
-          if (board[gady][gadx] === null) {
-            hasLibertiesOtherThanPlacement = true;
-            break;
-          }
-        }
-        
-        if (hasLibertiesOtherThanPlacement) break;
-      }
-      
-      if (!hasLibertiesOtherThanPlacement) {
-        return true; // The move captures opponent stones
-      }
-    }
+  // Suicide: the stone's group would have no liberties even after capturing
+  if (!hasLiberties(newBoard, coordinate)) {
+    return false;
   }
   
-  // Check for ko rule: don't repeat the previous board position
-  if (previousBoard) {
-    let isSameAsPrevious = true;
-    
-    for (let y = 0; y < board.length; y++) {
-      for (let x = 0; x < board.length; x++) {
-        if (newBoard[y][x] !== previousBoard[y][x]) {
-          isSameAsPrevious = false;
-          break;
-        }
-      }
-      if (!isSameAsPrevious) break;
-    }
-    
-    if (isSameAsPrevious) {
-      return false; // Ko rule violation
-    }
+  // Ko: the move may not repeat the position before the opponent's last move
+  if (previousBoard && sameBoard(newBoard, previousBoard)) {
+    return false;
   }
   
-  // The move would be suicide and doesn't capture any stones
-  return false;
+  return true;
 };
 
 // Find stones that would be captured by a move
