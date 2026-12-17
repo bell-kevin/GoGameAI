@@ -36,6 +36,10 @@ const GameControls: React.FC = () => {
   } = useGameStore();
   
   const [showRules, setShowRules] = useState(false);
+
+  // The black stone icons sit on a near-black panel in dark mode, so give
+  // them a light outline there to keep them visible.
+  const blackStoneOutline = theme === 'dark' ? 'border border-stone-400' : '';
   
   const difficultyOptions: { value: Difficulty, label: string }[] = [
     { value: 'very-easy', label: 'Very Easy' },
@@ -95,7 +99,7 @@ const GameControls: React.FC = () => {
           <div className="flex items-center">
             <div className={`w-4 h-4 rounded-full ${
               currentTurn === 'black' 
-                ? 'bg-stone-black animate-pulse' 
+                ? `bg-stone-black animate-pulse ${blackStoneOutline}` 
                 : 'bg-stone-white border border-gray-300'
             } mr-2`}></div>
             <span className="font-semibold">{currentTurn === 'black' ? "Your Turn" : "AI's Turn"}</span>
@@ -111,7 +115,7 @@ const GameControls: React.FC = () => {
         {/* Captures */}
         <div className="flex justify-end gap-4 mb-4">
           <div className="flex items-center">
-            <div className="w-3 h-3 rounded-full bg-stone-black mr-1"></div>
+            <div className={`w-3 h-3 rounded-full bg-stone-black ${blackStoneOutline} mr-1`}></div>
             <span>Captures: {blackCaptures}</span>
           </div>
           <div className="flex items-center">
