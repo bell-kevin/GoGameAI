@@ -138,6 +138,10 @@ const endByScore = (get: Get, set: Set) => {
   });
 };
 
+// Hard and Very hard spend their own time reading ahead, so they wait less first
+const aiDelay = (difficulty: Difficulty) =>
+  difficulty === 'hard' || difficulty === 'very-hard' ? 300 : 1000;
+
 // Let the AI (White) answer after a short pause, so its move doesn't land the
 // instant the player's does.
 const scheduleAiTurn = (get: Get, set: Set) => {
@@ -151,7 +155,7 @@ const scheduleAiTurn = (get: Get, set: Set) => {
     
     set({ isAiThinking: false, aiTimeoutId: null });
     playMove(get, set, 'white', aiMove);
-  }, 1000) as unknown as number;
+  }, aiDelay(get().difficulty)) as unknown as number;
   
   set({ isAiThinking: true, aiTimeoutId });
 };
