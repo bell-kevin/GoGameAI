@@ -1,5 +1,5 @@
-import { BoardSize, Coordinate, Difficulty, StoneColor } from '../types/game';
-import { checkLegalMove, findGroup, getAdjacentIntersections, getEmptyIntersections } from './gameLogic';
+import type { BoardSize, Coordinate, Difficulty, StoneColor } from '../types/game.ts';
+import { checkLegalMove, findGroup, getAdjacentIntersections, getEmptyIntersections } from './gameLogic.ts';
 
 // Prioritize corners and edges for openings
 const getStrategicPoints = (boardSize: BoardSize): Coordinate[] => {
