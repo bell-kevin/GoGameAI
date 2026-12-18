@@ -1,5 +1,5 @@
 import type { BoardSize, Coordinate, Difficulty, StoneColor } from '../types/game.ts';
-import { checkLegalMove, findGroup, getAdjacentIntersections, getEmptyIntersections } from './gameLogic.ts';
+import { checkLegalMove, findCaptures, findGroup, getAdjacentIntersections, getEmptyIntersections } from './gameLogic.ts';
 
 // Prioritize corners and edges for openings
 const getStrategicPoints = (boardSize: BoardSize): Coordinate[] => {
@@ -162,6 +162,11 @@ const rateMove = (
     score -= 8;
   }
   
+  // Don't spend moves deep inside an area that is already ours
+  if (ourInfluence > 2 * opponentInfluence + 1) {
+    score -= 8;
+  }
+  
   // Check if the move captures opponent stones
   const testBoard = board.map(row => [...row]);
   testBoard[y][x] = color;
@@ -226,7 +231,106 @@ const rateMove = (
   return score;
 };
 
-// Generate a move for the AI based on difficulty
+// The empty region each point belongs to: who alone borders it (null when
+// both sides or neither do) and how many points it has.
+const getRegions = (board: StoneColor[][]) => {
+  const size = board.length;
+  const regionOf: ({ owner: StoneColor, size: number } | null)[][] =
+    Array(size).fill(null).map(() => Array(size).fill(null));
+  
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (board[y][x] !== null || regionOf[y][x]) continue;
+      
+      const points: Coordinate[] = [];
+      const borders = new Set<StoneColor>();
+      const seen = new Set<string>([`${x},${y}`]);
+      const stack: Coordinate[] = [[x, y]];
+      
+      while (stack.length > 0) {
+        const point = stack.pop()!;
+        points.push(point);
+        for (const [nx, ny] of getAdjacentIntersections(board, point)) {
+          const stone = board[ny][nx];
+          if (stone !== null) {
+            borders.add(stone);
+          } else if (!seen.has(`${nx},${ny}`)) {
+            seen.add(`${nx},${ny}`);
+            stack.push([nx, ny]);
+          }
+        }
+      }
+      
+      const info = {
+        owner: borders.size === 1 ? [...borders][0] : null,
+        size: points.length,
+      };
+      for (const [px, py] of points) regionOf[py][px] = info;
+    }
+  }
+  
+  return regionOf;
+};
+
+// Liberties of the group standing on `point`
+const countLiberties = (board: StoneColor[][], point: Coordinate): number => {
+  const liberties = new Set<string>();
+  for (const stone of findGroup(board, point)) {
+    for (const [ax, ay] of getAdjacentIntersections(board, stone)) {
+      if (board[ay][ax] === null) liberties.add(`${ax},${ay}`);
+    }
+  }
+  return liberties.size;
+};
+
+// Whether a point is one of `color`'s own eyes: every neighbour is its stone,
+// and so are enough of the diagonals that the opponent can't break the eye.
+// Filling one of these never helps and usually kills the group around it.
+const isOwnEye = (board: StoneColor[][], [x, y]: Coordinate, color: StoneColor): boolean => {
+  const size = board.length;
+  if (getAdjacentIntersections(board, [x, y]).some(([ax, ay]) => board[ay][ax] !== color)) {
+    return false;
+  }
+  
+  const diagonals: Coordinate[] = [[x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]];
+  const onBoard = diagonals.filter(([dx, dy]) => dx >= 0 && dy >= 0 && dx < size && dy < size);
+  const opponentDiagonals = onBoard.filter(([dx, dy]) => board[dy][dx] !== null && board[dy][dx] !== color).length;
+  
+  // In the middle the eye survives one opponent diagonal; on the edge, none
+  return onBoard.length === 4 ? opponentDiagonals <= 1 : opponentDiagonals === 0;
+};
+
+// What a move does in the fight right around it
+const readTactics = (board: StoneColor[][], move: Coordinate, color: StoneColor) => {
+  const [x, y] = move;
+  const after = board.map(row => [...row]);
+  after[y][x] = color;
+  const captures = findCaptures(after, move, color);
+  for (const [cx, cy] of captures) after[cy][cx] = null;
+  
+  // Own groups next to the move that were in atari and now have room
+  let saved = 0;
+  for (const point of getAdjacentIntersections(board, move)) {
+    const [ax, ay] = point;
+    if (board[ay][ax] === color && countLiberties(board, point) === 1) {
+      saved = Math.max(saved, findGroup(board, point).length);
+    }
+  }
+  
+  const liberties = countLiberties(after, move);
+  const groupSize = findGroup(after, move).length;
+  
+  return {
+    captures: captures.length,
+    saved: liberties >= 2 ? saved : 0,
+    // A move that leaves its own group one liberty, without taking anything, can be captured next turn
+    selfAtari: liberties === 1 && captures.length === 0 ? groupSize : 0,
+  };
+};
+
+// Generate a move for the AI based on difficulty. Returns null to pass, which
+// it does once every point left is settled: its own eyes and territory, or
+// small pockets of the opponent's where nothing can live.
 export const generateAiMove = (
   board: StoneColor[][], 
   previousBoard: StoneColor[][] | null,
@@ -234,20 +338,36 @@ export const generateAiMove = (
   boardSize: BoardSize
 ): Coordinate | null => {
   const color: StoneColor = 'white'; // AI plays as white
+  const opponent: StoneColor = 'black';
   const emptyPoints = getEmptyIntersections(board);
   
   if (emptyPoints.length === 0) return null;
   
-  // Check for legal moves
-  const legalMoves = emptyPoints.filter(coord => 
-    checkLegalMove(board, coord, color, previousBoard)
+  // Legal moves, never counting the AI's own eyes
+  const legalMoves = emptyPoints.filter(coord =>
+    checkLegalMove(board, coord, color, previousBoard) && !isOwnEye(board, coord, color)
   );
   
   if (legalMoves.length === 0) return null;
   
-  // Very easy: pick a random legal move
+  // Keep only moves that still matter: ones that win or save stones, or that
+  // land where the territory isn't settled yet
+  const regions = getRegions(board);
+  const tactics = new Map(legalMoves.map(move => [move, readTactics(board, move, color)]));
+  const worthPlaying = legalMoves.filter(move => {
+    const t = tactics.get(move)!;
+    if (t.captures > 0 || t.saved > 0) return true;
+    const region = regions[move[1]][move[0]];
+    if (!region || region.owner === null) return true;
+    if (region.owner === color) return false;
+    return region.size >= 6; // room enough in the opponent's area to try for life
+  });
+  
+  if (worthPlaying.length === 0) return null;
+  
+  // Very easy: pick a random move that still matters
   if (difficulty === 'very-easy') {
-    return legalMoves[Math.floor(Math.random() * legalMoves.length)];
+    return worthPlaying[Math.floor(Math.random() * worthPlaying.length)];
   }
   
   // Get strategic points (corners, sides, center)
@@ -257,51 +377,50 @@ export const generateAiMove = (
   const influence = calculateInfluenceMap(board);
   
   // Find weak groups
-  const opponentWeakGroups = findWeakGroups(board, 'black');
-  const ourWeakGroups = findWeakGroups(board, 'white');
+  const opponentWeakGroups = findWeakGroups(board, opponent);
   
   // Rate each move
-  const ratedMoves = legalMoves.map(move => {
+  const ratedMoves = worthPlaying.map(move => {
     let baseScore = rateMove(board, move, color, influence, strategicPoints);
+    const t = tactics.get(move)!;
     
-    // Attacking opponent's weak groups is a priority
+    // Taking stones and saving our own come first
+    if (t.captures > 0) baseScore += 30 + t.captures * 6;
+    if (t.saved > 0) baseScore += 25 + t.saved * 4;
+    
+    // Never walk into atari for nothing
+    if (t.selfAtari > 0) baseScore -= 60 + t.selfAtari * 5;
+    
+    // Pressing on the opponent's weak groups is worth something too
     if (opponentWeakGroups.some(([wx, wy]) => wx === move[0] && wy === move[1])) {
-      baseScore += 20;
-    }
-    
-    // Defending our weak groups is also important
-    if (ourWeakGroups.some(([wx, wy]) => wx === move[0] && wy === move[1])) {
-      baseScore += 18;
+      baseScore += 10;
     }
     
     return { move, score: baseScore };
   });
   
+  ratedMoves.sort((a, b) => b.score - a.score);
+  
   // For easy difficulty: 60% random, 40% best move
   if (difficulty === 'easy') {
     if (Math.random() < 0.6) {
-      return legalMoves[Math.floor(Math.random() * legalMoves.length)];
-    } else {
-      ratedMoves.sort((a, b) => b.score - a.score);
-      return ratedMoves[0].move;
+      return worthPlaying[Math.floor(Math.random() * worthPlaying.length)];
     }
+    return ratedMoves[0].move;
   }
   
   // For medium difficulty: pick randomly among top 40% moves
   if (difficulty === 'medium') {
-    ratedMoves.sort((a, b) => b.score - a.score);
     const topMoves = ratedMoves.slice(0, Math.max(1, Math.floor(ratedMoves.length * 0.4)));
     return topMoves[Math.floor(Math.random() * topMoves.length)].move;
   }
   
   // For hard difficulty: pick randomly among top 20% moves
   if (difficulty === 'hard') {
-    ratedMoves.sort((a, b) => b.score - a.score);
     const topMoves = ratedMoves.slice(0, Math.max(1, Math.floor(ratedMoves.length * 0.2)));
     return topMoves[Math.floor(Math.random() * topMoves.length)].move;
   }
   
   // For very hard: pick the best move
-  ratedMoves.sort((a, b) => b.score - a.score);
   return ratedMoves[0].move;
 };

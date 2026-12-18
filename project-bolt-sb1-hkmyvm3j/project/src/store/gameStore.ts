@@ -145,13 +145,9 @@ const scheduleAiTurn = (get: Get, set: Set) => {
     const state = get();
     if (state.gameOver || state.currentTurn !== 'white') return;
     
-    const lastMove = state.moveHistory[state.moveHistory.length - 1];
-    const playerPassed = lastMove !== undefined && lastMove.coordinate === null;
-    
-    // The AI usually passes back when the player passes, which ends the game
-    const aiMove = playerPassed && Math.random() > 0.3
-      ? null
-      : generateAiMove(state.board, state.previousBoard, state.difficulty, state.boardSize);
+    // The AI passes once nothing on the board is worth playing, so after the
+    // player passes it passes back only when the game is really over
+    const aiMove = generateAiMove(state.board, state.previousBoard, state.difficulty, state.boardSize);
     
     set({ isAiThinking: false, aiTimeoutId: null });
     playMove(get, set, 'white', aiMove);

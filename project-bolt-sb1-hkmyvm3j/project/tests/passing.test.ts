@@ -1,6 +1,7 @@
 import { test, mock, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { useGameStore } from '../src/store/gameStore.ts';
+import type { StoneColor } from '../src/types/game.ts';
 
 // The AI answers after a timer, so these tests drive the clock by hand.
 beforeEach(() => {
@@ -15,12 +16,21 @@ afterEach(() => {
 
 const store = () => useGameStore.getState();
 
-test('a pass answered by a pass ends the game with a score', () => {
-  store().placeStone([4, 4]);
-  mock.timers.tick(1000);
-  assert.equal(store().currentTurn, 'black');
+// A finished 9x9 game: White's area on the left, Black's on the right with
+// only single-point eyes left, so neither side has anything worth playing.
+const finishedBoard = (): StoneColor[][] =>
+  Array.from({ length: 9 }, (_, y) =>
+    Array.from({ length: 9 }, (_, x): StoneColor => {
+      if (x < 2) return null;
+      if (x === 2) return 'white';
+      if ((x === 5 || x === 7) && (y === 1 || y === 4 || y === 7)) return null;
+      return 'black';
+    }),
+  );
 
-  mock.method(Math, 'random', () => 0.9); // the AI passes back
+test('a pass answered by a pass ends the game with a score', () => {
+  useGameStore.setState({ board: finishedBoard() });
+
   store().passTurn();
   mock.timers.tick(1000);
 
@@ -39,7 +49,6 @@ test('a pass the AI answers with a stone keeps the game going', () => {
   store().placeStone([4, 4]);
   mock.timers.tick(1000);
 
-  mock.method(Math, 'random', () => 0.1); // the AI plays on
   store().passTurn();
   mock.timers.tick(1000);
   assert.equal(store().currentTurn, 'black');
