@@ -29,6 +29,19 @@ export interface GameState {
   tutorialStep: number;
   theme: Theme;
   aiTimeoutId: number | null;
+  undoStack: Snapshot[];
+}
+
+// The board as it stood before one of the player's moves, so Undo can go back to it
+export interface Snapshot {
+  board: StoneColor[][];
+  currentTurn: StoneColor;
+  blackCaptures: number;
+  whiteCaptures: number;
+  previousBoard: StoneColor[][] | null;
+  previousTwoBoard: StoneColor[][] | null;
+  moveHistory: Move[];
+  lastMove: Coordinate | null;
 }
 
 export interface Move {
