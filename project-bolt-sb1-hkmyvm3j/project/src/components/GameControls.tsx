@@ -8,7 +8,7 @@ const tutorialSteps = [
   "You'll play as Black, and the AI will play as White. Click on any intersection to place a stone.",
   "The goal is to surround territory and capture opponent's stones. Stones are captured when they have no empty spaces (liberties) adjacent to them.",
   "You can pass your turn if you don't want to make a move. Two consecutive passes end the game.",
-  "The score is calculated based on territory (empty spaces surrounded by your stones) and captured stones.",
+  "The game is scored with Chinese rules: your stones on the board plus the empty points you surround. White gets 7.5 points of komi for moving second.",
   "Let's start playing! Try placing your first stone near the center of the board."
 ];
 
@@ -258,7 +258,7 @@ const GameControls: React.FC = () => {
               <li>When a group has no liberties, it is captured and removed from the board.</li>
               <li>The Ko rule prevents immediate repetition of board positions.</li>
               <li>The game ends when both players pass consecutively.</li>
-              <li>The winner is determined by territory (empty intersections surrounded by one color) and captures.</li>
+              <li>The game is scored with Chinese (area) rules: each side counts its stones on the board plus the empty intersections it alone surrounds. White adds 7.5 points of komi for moving second, so there are no ties.</li>
             </ul>
           </div>
         )}

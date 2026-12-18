@@ -257,3 +257,34 @@ export const calculateTerritory = (board: StoneColor[][]) => {
     map: territory
   };
 };
+
+// Komi: the points White gets for moving second. The half point means a game
+// can't end in a tie.
+export const KOMI = 7.5;
+
+// Score the board with Chinese (area) rules: each side counts its stones on
+// the board plus the empty points it alone surrounds, and White adds komi.
+// Captures aren't added separately, because a capture already shows up as
+// stones gone from the board and the space they leave behind.
+export const scoreGame = (board: StoneColor[][], komi: number = KOMI) => {
+  const territory = calculateTerritory(board);
+  
+  let blackStones = 0;
+  let whiteStones = 0;
+  for (const row of board) {
+    for (const stone of row) {
+      if (stone === 'black') blackStones++;
+      else if (stone === 'white') whiteStones++;
+    }
+  }
+  
+  const blackTotal = blackStones + territory.black;
+  const whiteTotal = whiteStones + territory.white + komi;
+  
+  return {
+    black: { stones: blackStones, territory: territory.black, total: blackTotal },
+    white: { stones: whiteStones, territory: territory.white, komi, total: whiteTotal },
+    winner: (blackTotal > whiteTotal ? 'black' : whiteTotal > blackTotal ? 'white' : null) as StoneColor,
+    map: territory.map,
+  };
+};
