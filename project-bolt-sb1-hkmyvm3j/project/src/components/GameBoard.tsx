@@ -151,7 +151,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
       {renderBoard()}
       
       {/* Hover effect for black stones (player's turn) */}
-      <style jsx>{`
+      <style>{`
         @media (hover: hover) {
           div[role="button"]:hover::before {
             content: "";
