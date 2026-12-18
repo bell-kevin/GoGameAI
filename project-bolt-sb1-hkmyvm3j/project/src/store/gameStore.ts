@@ -90,14 +90,9 @@ export const useGameStore = create<GameState & {
     // Find and remove captured stones
     const captures = findCaptures(newBoard, coordinate, state.currentTurn);
     
-    // Update captures count
-    const newBlackCaptures = state.currentTurn === 'black' 
-      ? state.blackCaptures + captures.length 
-      : state.blackCaptures;
-    
-    const newWhiteCaptures = state.currentTurn === 'white' 
-      ? state.whiteCaptures + captures.length 
-      : state.whiteCaptures;
+    // Update captures count (only black plays here; the AI's moves are handled separately)
+    const newBlackCaptures = state.blackCaptures + captures.length;
+    const newWhiteCaptures = state.whiteCaptures;
     
     // Remove captured stones from the board
     captures.forEach(([cx, cy]) => {
