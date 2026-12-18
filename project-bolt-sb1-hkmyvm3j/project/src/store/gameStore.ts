@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { BoardSize, Coordinate, Difficulty, GameState, Move, StoneColor } from '../types/game.ts';
+import type { BoardSize, Coordinate, Difficulty, GameState, Move, Snapshot, StoneColor } from '../types/game.ts';
 import { checkLegalMove, findCaptures, calculateTerritory, scoreGame } from '../utils/gameLogic.ts';
 import { generateAiMove } from '../utils/aiPlayer.ts';
 
@@ -39,7 +39,8 @@ const initialState: GameState = {
   showTutorial: false,
   tutorialStep: 0,
   theme: prefersDarkTheme() ? 'dark' : 'light',
-  aiTimeoutId: null
+  aiTimeoutId: null,
+  undoStack: []
 };
 
 const tutorialSteps = [
@@ -55,6 +56,7 @@ interface StoreActions {
   placeStone: (coordinate: Coordinate) => void;
   resetGame: (size?: BoardSize) => void;
   passTurn: () => void;
+  undo: () => void;
   resign: () => void;
   setDifficulty: (difficulty: Difficulty) => void;
   toggleTerritoryView: () => void;
@@ -68,6 +70,18 @@ interface StoreActions {
 type Store = GameState & StoreActions;
 type Get = () => Store;
 type Set = (partial: Partial<Store>) => void;
+
+// Remember the position before a player's move, so Undo can return to it
+const takeSnapshot = (state: GameState): Snapshot => ({
+  board: state.board,
+  currentTurn: state.currentTurn,
+  blackCaptures: state.blackCaptures,
+  whiteCaptures: state.whiteCaptures,
+  previousBoard: state.previousBoard,
+  previousTwoBoard: state.previousTwoBoard,
+  moveHistory: state.moveHistory,
+  lastMove: state.lastMove,
+});
 
 const otherColor = (color: StoneColor): StoneColor => (color === 'black' ? 'white' : 'black');
 
@@ -176,6 +190,7 @@ export const useGameStore = create<Store>((set, get) => ({
       return;
     }
     
+    set({ undoStack: [...state.undoStack, takeSnapshot(state)] });
     playMove(get, set, 'black', coordinate);
     
     // Advance tutorial if active
@@ -193,12 +208,30 @@ export const useGameStore = create<Store>((set, get) => ({
     
     if (state.gameOver || state.isAiThinking || state.currentTurn !== 'black') return;
     
+    set({ undoStack: [...state.undoStack, takeSnapshot(state)] });
     playMove(get, set, 'black', null);
     
     // Unless that pass ended the game, the AI answers it
     if (!get().gameOver) {
       scheduleAiTurn(get, set);
     }
+  },
+  
+  // Take back the player's last move and the AI's answer to it. This also
+  // reopens a game that two passes (or a resignation) ended.
+  undo: () => {
+    const state = get();
+    if (state.isAiThinking || state.undoStack.length === 0) return;
+    
+    const snapshot = state.undoStack[state.undoStack.length - 1];
+    set({
+      ...snapshot,
+      undoStack: state.undoStack.slice(0, -1),
+      gameOver: false,
+      winner: null,
+      showTerritory: false,
+      territoryMap: null,
+    });
   },
   
   resign: () => {

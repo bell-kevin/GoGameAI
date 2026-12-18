@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { BoardSize, Difficulty } from '../types/game';
-import { ChevronDown, Play, SkipForward, Flag, HelpCircle, Award, X, ArrowLeft, Sun, Moon } from 'lucide-react';
+import { ChevronDown, Play, SkipForward, Flag, HelpCircle, Award, X, ArrowLeft, Sun, Moon, Undo2 } from 'lucide-react';
 
 const tutorialSteps = [
   "Welcome to Go! Let's learn how to play. Click 'Next' to continue.",
@@ -15,6 +15,9 @@ const tutorialSteps = [
 const GameControls: React.FC = () => {
   const { 
     passTurn, 
+    undo,
+    undoStack,
+    isAiThinking,
     resign, 
     resetGame, 
     setDifficulty, 
@@ -35,6 +38,9 @@ const GameControls: React.FC = () => {
   } = useGameStore();
   
   const [showRules, setShowRules] = useState(false);
+  
+  // Undo takes back your last move and the AI's answer, so it waits while the AI thinks
+  const canUndo = undoStack.length > 0 && !isAiThinking;
 
   // The black stone icons sit on a near-black panel in dark mode, so give
   // them a light outline there to keep them visible.
@@ -124,7 +130,7 @@ const GameControls: React.FC = () => {
         </div>
         
         {/* Game controls */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
           <button 
             onClick={() => resetGame(boardSize)}
             className="flex items-center justify-center gap-1 bg-accent-primary hover:bg-accent-highlight text-white py-2 px-3 rounded-md transition-colors"
@@ -147,6 +153,20 @@ const GameControls: React.FC = () => {
           </button>
           
           <button 
+            onClick={undo}
+            disabled={!canUndo}
+            title="Take back your last move and the AI's answer"
+            className={`flex items-center justify-center gap-1 py-2 px-3 rounded-md transition-colors ${
+              !canUndo 
+                ? 'bg-gray-200 text-gray-500 dark:bg-stone-700 dark:text-gray-400 cursor-not-allowed' 
+                : 'bg-accent-secondary hover:bg-accent-highlight text-accent-primary dark:bg-stone-700 dark:text-white dark:hover:bg-stone-600'
+            }`}
+          >
+            <Undo2 size={18} />
+            <span>Undo</span>
+          </button>
+          
+          <button 
             onClick={resign}
             disabled={gameOver}
             className={`flex items-center justify-center gap-1 py-2 px-3 rounded-md transition-colors ${
@@ -161,7 +181,7 @@ const GameControls: React.FC = () => {
           
           <button 
             onClick={toggleTerritoryView}
-            className={`flex items-center justify-center gap-1 py-2 px-3 rounded-md transition-colors ${
+            className={`col-span-2 sm:col-span-1 flex items-center justify-center gap-1 py-2 px-3 rounded-md transition-colors ${
               theme === 'dark'
                 ? 'bg-stone-700 hover:bg-stone-600 text-white border border-stone-600'
                 : 'bg-white hover:bg-accent-secondary/20 text-accent-primary border border-accent-secondary'
