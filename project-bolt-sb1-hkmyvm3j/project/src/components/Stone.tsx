@@ -4,12 +4,13 @@ import { StoneColor, Theme } from '../types/game';
 interface StoneProps {
   color: StoneColor;
   isLast: boolean;
+  isDead?: boolean;
   x: number;
   y: number;
   theme: Theme;
 }
 
-const Stone: React.FC<StoneProps> = ({ color, isLast, x, y, theme }) => {
+const Stone: React.FC<StoneProps> = ({ color, isLast, isDead = false, x, y, theme }) => {
   if (!color) return null;
   
   return (
@@ -19,9 +20,12 @@ const Stone: React.FC<StoneProps> = ({ color, isLast, x, y, theme }) => {
         ${color === 'black' ? 'bg-stone-black' : 'bg-stone-white border border-gray-300'} 
         shadow-stone transform -translate-x-1/2 -translate-y-1/2 
         top-1/2 left-1/2 animate-stone-place z-10
+        ${isDead ? 'opacity-40' : ''}
         ${isLast ? `ring-4 ${theme === 'dark' ? 'ring-amber-500' : 'ring-accent-highlight'} ring-opacity-60` : ''}
       `}
       data-position={`${x},${y}`}
+      data-dead={isDead || undefined}
+      title={isDead ? 'Dead stone' : undefined}
       style={{
         boxShadow: color === 'black' 
           ? '0 3px 6px rgba(0, 0, 0, 0.5), inset 0 2px 2px rgba(255, 255, 255, 0.2)' 

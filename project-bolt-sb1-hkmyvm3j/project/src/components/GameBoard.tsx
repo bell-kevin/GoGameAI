@@ -11,6 +11,8 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
   const { 
     board, 
     placeStone, 
+    toggleDeadGroup,
+    deadStones,
     currentTurn, 
     lastMove, 
     gameOver,
@@ -30,9 +32,14 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
   }, [boardSize]);
   
   const handlePlaceStone = useCallback((x: number, y: number) => {
+    // Once the game is counted, a tap on a group marks it dead or alive
+    if (gameOver && deadStones) {
+      toggleDeadGroup([x, y]);
+      return;
+    }
     if (gameOver || isAiThinking || currentTurn !== 'black') return;
     placeStone([x, y]);
-  }, [placeStone, gameOver, currentTurn, isAiThinking]);
+  }, [placeStone, toggleDeadGroup, deadStones, gameOver, currentTurn, isAiThinking]);
   
   const isLastMove = useCallback((x: number, y: number) => {
     return lastMove !== null && lastMove[0] === x && lastMove[1] === y;
@@ -47,6 +54,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
         const isLast = isLastMove(x, y);
         const stoneColor = board[y][x];
         const territoryColor = showTerritory && territoryMap ? territoryMap[y][x] : null;
+        const isDead = !!stoneColor && !!deadStones && deadStones[y][x];
         
         // Grid lines run through the middle of each cell, so stones and
         // star points sit on the intersections. At the board's edges a
@@ -109,10 +117,10 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
               <div className="absolute w-2.5 h-2.5 rounded-full bg-board-border transform -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2 pointer-events-none" />
             )}
             
-            {/* Territory markers */}
-            {showTerritory && territoryColor && !stoneColor && (
+            {/* Territory markers, drawn on top of dead stones too */}
+            {showTerritory && territoryColor && (!stoneColor || isDead) && (
               <div 
-                className={`absolute w-3 h-3 rounded-full transform -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2 opacity-60 ${
+                className={`absolute w-3 h-3 rounded-full transform -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2 opacity-60 z-20 ${
                   territoryColor === 'black' ? 'bg-stone-black' : 'bg-stone-white border border-gray-300'
                 }`}
               />
@@ -123,6 +131,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
               <Stone 
                 color={stoneColor} 
                 isLast={isLast}
+                isDead={isDead}
                 x={x}
                 y={y}
                 theme={theme}

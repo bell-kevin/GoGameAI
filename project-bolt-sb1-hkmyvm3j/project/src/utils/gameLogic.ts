@@ -265,8 +265,17 @@ export const KOMI = 7.5;
 // Score the board with Chinese (area) rules: each side counts its stones on
 // the board plus the empty points it alone surrounds, and White adds komi.
 // Captures aren't added separately, because a capture already shows up as
-// stones gone from the board and the space they leave behind.
-export const scoreGame = (board: StoneColor[][], komi: number = KOMI) => {
+// stones gone from the board and the space they leave behind. Stones marked
+// in `dead` are taken off first, so their points go to the side that
+// surrounds them.
+export const scoreGame = (
+  position: StoneColor[][],
+  komi: number = KOMI,
+  dead: boolean[][] | null = null,
+) => {
+  const board = dead
+    ? position.map((row, y) => row.map((stone, x) => (dead[y][x] ? null : stone)))
+    : position;
   const territory = calculateTerritory(board);
   
   let blackStones = 0;
@@ -278,12 +287,23 @@ export const scoreGame = (board: StoneColor[][], komi: number = KOMI) => {
     }
   }
   
+  // Stones taken off as dead, shown so the count can be checked
+  let blackDead = 0;
+  let whiteDead = 0;
+  if (dead) {
+    position.forEach((row, y) => row.forEach((stone, x) => {
+      if (!dead[y][x]) return;
+      if (stone === 'black') blackDead++;
+      else if (stone === 'white') whiteDead++;
+    }));
+  }
+  
   const blackTotal = blackStones + territory.black;
   const whiteTotal = whiteStones + territory.white + komi;
   
   return {
-    black: { stones: blackStones, territory: territory.black, total: blackTotal },
-    white: { stones: whiteStones, territory: territory.white, komi, total: whiteTotal },
+    black: { stones: blackStones, territory: territory.black, dead: blackDead, total: blackTotal },
+    white: { stones: whiteStones, territory: territory.white, dead: whiteDead, komi, total: whiteTotal },
     winner: (blackTotal > whiteTotal ? 'black' : whiteTotal > blackTotal ? 'white' : null) as StoneColor,
     map: territory.map,
   };

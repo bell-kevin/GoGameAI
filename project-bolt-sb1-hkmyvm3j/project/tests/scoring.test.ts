@@ -20,8 +20,8 @@ test('each side scores its stones plus the empty points it surrounds', () => {
     '..B.W',
     '..B.W',
   ));
-  assert.deepEqual(score.black, { stones: 5, territory: 10, total: 15 });
-  assert.deepEqual(score.white, { stones: 5, territory: 0, komi: 7.5, total: 12.5 });
+  assert.deepEqual(score.black, { stones: 5, territory: 10, dead: 0, total: 15 });
+  assert.deepEqual(score.white, { stones: 5, territory: 0, dead: 0, komi: 7.5, total: 12.5 });
   assert.equal(score.winner, 'black');
 });
 
