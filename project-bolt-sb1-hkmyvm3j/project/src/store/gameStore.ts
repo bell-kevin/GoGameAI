@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { BoardSize, Coordinate, Difficulty, GameState, Move, StoneColor } from '../types/game';
-import { checkLegalMove, findCaptures, calculateTerritory } from '../utils/gameLogic';
-import { generateAiMove } from '../utils/aiPlayer';
+import type { BoardSize, Coordinate, Difficulty, GameState, Move, StoneColor } from '../types/game.ts';
+import { checkLegalMove, findCaptures, calculateTerritory } from '../utils/gameLogic.ts';
+import { generateAiMove } from '../utils/aiPlayer.ts';
 
 const createEmptyBoard = (size: BoardSize): StoneColor[][] => {
   return Array(size).fill(null).map(() => Array(size).fill(null));
@@ -51,7 +51,7 @@ const tutorialSteps = [
   "Let's start playing! Try placing your first stone near the center of the board."
 ];
 
-export const useGameStore = create<GameState & {
+interface StoreActions {
   placeStone: (coordinate: Coordinate) => void;
   resetGame: (size?: BoardSize) => void;
   passTurn: () => void;
@@ -63,7 +63,106 @@ export const useGameStore = create<GameState & {
   previousTutorialStep: () => void;
   closeTutorial: () => void;
   toggleTheme: () => void;
-}>((set, get) => ({
+}
+
+type Store = GameState & StoreActions;
+type Get = () => Store;
+type Set = (partial: Partial<Store>) => void;
+
+const otherColor = (color: StoneColor): StoneColor => (color === 'black' ? 'white' : 'black');
+
+// Play one move for either side: a stone at `coordinate`, or a pass when it
+// is null. Two passes in a row end the game and count it.
+const playMove = (get: Get, set: Set, color: StoneColor, coordinate: Coordinate | null) => {
+  const state = get();
+  
+  if (coordinate === null) {
+    const moveHistory = [...state.moveHistory, { color, coordinate: null, captures: 0 }];
+    const lastTwo = moveHistory.slice(-2);
+    
+    // A pass clears ko: the next move is judged against the board as it
+    // stands, which no move can recreate.
+    set({
+      currentTurn: otherColor(color),
+      moveHistory,
+      lastMove: null,
+      previousTwoBoard: state.previousBoard,
+      previousBoard: state.board,
+    });
+    
+    if (lastTwo.length === 2 && lastTwo.every(move => move.coordinate === null)) {
+      endByScore(get, set);
+    }
+    return;
+  }
+  
+  const [x, y] = coordinate;
+  const newBoard = cloneBoard(state.board);
+  newBoard[y][x] = color;
+  
+  const captures = findCaptures(newBoard, coordinate, color);
+  captures.forEach(([cx, cy]) => {
+    newBoard[cy][cx] = null;
+  });
+  
+  const move: Move = { color, coordinate, captures: captures.length };
+  
+  set({
+    board: newBoard,
+    currentTurn: otherColor(color),
+    blackCaptures: state.blackCaptures + (color === 'black' ? captures.length : 0),
+    whiteCaptures: state.whiteCaptures + (color === 'white' ? captures.length : 0),
+    previousTwoBoard: state.previousBoard,
+    previousBoard: state.board,
+    moveHistory: [...state.moveHistory, move],
+    lastMove: coordinate,
+  });
+};
+
+// End the game after two passes and count it
+const endByScore = (get: Get, set: Set) => {
+  const state = get();
+  const territory = calculateTerritory(state.board);
+  const blackScore = territory.black + state.blackCaptures;
+  const whiteScore = territory.white + state.whiteCaptures;
+  
+  if (state.aiTimeoutId) {
+    clearTimeout(state.aiTimeoutId);
+  }
+  
+  set({
+    gameOver: true,
+    winner: blackScore > whiteScore ? 'black' : whiteScore > blackScore ? 'white' : null,
+    territoryMap: territory.map,
+    showTerritory: true,
+    isAiThinking: false,
+    aiTimeoutId: null,
+  });
+};
+
+// Let the AI (White) answer after a short pause, so its move doesn't land the
+// instant the player's does.
+const scheduleAiTurn = (get: Get, set: Set) => {
+  const aiTimeoutId = setTimeout(() => {
+    const state = get();
+    if (state.gameOver || state.currentTurn !== 'white') return;
+    
+    const lastMove = state.moveHistory[state.moveHistory.length - 1];
+    const playerPassed = lastMove !== undefined && lastMove.coordinate === null;
+    
+    // The AI usually passes back when the player passes, which ends the game
+    const aiMove = playerPassed && Math.random() > 0.3
+      ? null
+      : generateAiMove(state.board, state.previousBoard, state.difficulty, state.boardSize);
+    
+    set({ isAiThinking: false, aiTimeoutId: null });
+    playMove(get, set, 'white', aiMove);
+  }, 1000) as unknown as number;
+  
+  set({ isAiThinking: true, aiTimeoutId });
+};
+
+export const useGameStore = create<Store>((set, get) => ({
   ...initialState,
   
   placeStone: (coordinate: Coordinate) => {
@@ -74,296 +173,33 @@ export const useGameStore = create<GameState & {
     // Player can only play as black
     if (state.currentTurn !== 'black') return;
     
-    const [x, y] = coordinate;
-    
     // Check if the move is legal
     if (!checkLegalMove(state.board, coordinate, state.currentTurn, state.previousBoard)) {
       return;
     }
     
-    // Clone the current board to create the new board
-    const newBoard = cloneBoard(state.board);
-    
-    // Place the stone
-    newBoard[y][x] = state.currentTurn;
-    
-    // Find and remove captured stones
-    const captures = findCaptures(newBoard, coordinate, state.currentTurn);
-    
-    // Update captures count (only black plays here; the AI's moves are handled separately)
-    const newBlackCaptures = state.blackCaptures + captures.length;
-    const newWhiteCaptures = state.whiteCaptures;
-    
-    // Remove captured stones from the board
-    captures.forEach(([cx, cy]) => {
-      newBoard[cy][cx] = null;
-    });
-    
-    // Record the move
-    const newMove: Move = {
-      color: state.currentTurn,
-      coordinate,
-      captures: captures.length
-    };
-    
-    // Clear any existing AI timeout
-    if (state.aiTimeoutId) {
-      clearTimeout(state.aiTimeoutId);
-    }
+    playMove(get, set, 'black', coordinate);
     
     // Advance tutorial if active
     const newTutorialStep = state.showTutorial ? state.tutorialStep + 1 : state.tutorialStep;
-    const showTutorial = state.showTutorial && newTutorialStep < tutorialSteps.length;
-    
-    // Update the game state
     set({
-      board: newBoard,
-      currentTurn: 'white', // Switch to AI's turn
-      blackCaptures: newBlackCaptures,
-      whiteCaptures: newWhiteCaptures,
-      previousTwoBoard: state.previousBoard, 
-      previousBoard: state.board,
-      moveHistory: [...state.moveHistory, newMove],
-      lastMove: coordinate,
-      isAiThinking: true, // AI will think about its move now
       tutorialStep: newTutorialStep,
-      showTutorial,
+      showTutorial: state.showTutorial && newTutorialStep < tutorialSteps.length,
     });
     
-    // Set a timeout for AI's move
-    const aiTimeoutId = setTimeout(() => {
-      const currentState = get();
-      if (currentState.gameOver || currentState.currentTurn !== 'white') return;
-      
-      // AI took too long, auto-resign
-      set({
-        gameOver: true,
-        winner: 'black',
-        isAiThinking: false,
-        aiTimeoutId: null
-      });
-    }, 10000) as unknown as number;
-    
-    // Let the AI make its move
-    setTimeout(() => {
-      const currentState = get();
-      if (currentState.gameOver || currentState.currentTurn !== 'white') return;
-      
-      // Generate AI move
-      const aiMove = generateAiMove(
-        currentState.board, 
-        currentState.previousBoard,
-        currentState.difficulty,
-        currentState.boardSize
-      );
-      
-      // Clear the timeout since we got a move
-      if (currentState.aiTimeoutId) {
-        clearTimeout(currentState.aiTimeoutId);
-      }
-      
-      // AI passes if no move is returned
-      if (!aiMove) {
-        get().passTurn();
-        return;
-      }
-      
-      const [aiX, aiY] = aiMove;
-      
-      // Create new board with AI move
-      const aiBoard = cloneBoard(currentState.board);
-      aiBoard[aiY][aiX] = 'white';
-      
-      // Find and remove captured stones
-      const aiCaptures = findCaptures(aiBoard, aiMove, 'white');
-      
-      // Update captures count
-      const newBlackCapturesAfterAI = currentState.blackCaptures;
-      const newWhiteCapturesAfterAI = currentState.whiteCaptures + aiCaptures.length;
-      
-      // Remove captured stones from the board
-      aiCaptures.forEach(([cx, cy]) => {
-        aiBoard[cy][cx] = null;
-      });
-      
-      // Record the AI move
-      const aiMoveRecord: Move = {
-        color: 'white',
-        coordinate: aiMove,
-        captures: aiCaptures.length
-      };
-      
-      // Update the game state after AI move
-      set({
-        board: aiBoard,
-        currentTurn: 'black', // Back to player's turn
-        blackCaptures: newBlackCapturesAfterAI,
-        whiteCaptures: newWhiteCapturesAfterAI,
-        previousTwoBoard: currentState.previousBoard,
-        previousBoard: currentState.board,
-        moveHistory: [...currentState.moveHistory, aiMoveRecord],
-        lastMove: aiMove,
-        isAiThinking: false,
-        aiTimeoutId: null
-      });
-      
-      // Check for end game condition (two consecutive passes)
-      const moveHistoryWithAI = [...currentState.moveHistory, aiMoveRecord];
-      if (moveHistoryWithAI.length >= 2) {
-        const lastTwoMoves = moveHistoryWithAI.slice(-2);
-        
-        if (lastTwoMoves.every(move => move.coordinate === null)) {
-          // Two consecutive passes, game is over
-          const territory = calculateTerritory(aiBoard);
-          
-          // Determine winner based on captures and territory
-          const blackScore = territory.black + newBlackCapturesAfterAI;
-          const whiteScore = territory.white + newWhiteCapturesAfterAI;
-          
-          const winner = blackScore > whiteScore ? 'black' : 
-                         whiteScore > blackScore ? 'white' : null;
-          
-          set({ 
-            gameOver: true, 
-            winner,
-            territoryMap: territory.map,
-            showTerritory: true
-          });
-        }
-      }
-    }, 1000); // Delay to simulate AI thinking
-    
-    // Store the timeout ID
-    set({ aiTimeoutId });
+    scheduleAiTurn(get, set);
   },
   
   passTurn: () => {
     const state = get();
     
-    if (state.gameOver || state.isAiThinking) return;
+    if (state.gameOver || state.isAiThinking || state.currentTurn !== 'black') return;
     
-    // Record the pass move
-    const newMove: Move = {
-      color: state.currentTurn,
-      coordinate: null, // null indicates a pass
-      captures: 0
-    };
+    playMove(get, set, 'black', null);
     
-    const newMoveHistory = [...state.moveHistory, newMove];
-    
-    // Check if there are two consecutive passes
-    if (newMoveHistory.length >= 2) {
-      const lastTwoMoves = newMoveHistory.slice(-2);
-      
-      if (lastTwoMoves.every(move => move.coordinate === null)) {
-        // Two consecutive passes, game is over
-        const territory = calculateTerritory(state.board);
-        
-        // Determine winner based on captures and territory
-        const blackScore = territory.black + state.blackCaptures;
-        const whiteScore = territory.white + state.whiteCaptures;
-        
-        const winner = blackScore > whiteScore ? 'black' : 
-                       whiteScore > blackScore ? 'white' : null;
-        
-        set({ 
-          moveHistory: newMoveHistory,
-          gameOver: true, 
-          winner,
-          territoryMap: territory.map,
-          showTerritory: true
-        });
-        return;
-      }
-    }
-    
-    // Switch turns and update history
-    set({
-      currentTurn: state.currentTurn === 'black' ? 'white' : 'black',
-      moveHistory: newMoveHistory,
-      lastMove: null,
-    });
-    
-    // If it's now AI's turn after player passed
-    if (state.currentTurn === 'black') {
-      set({ isAiThinking: true });
-      
-      const aiTimeoutId = setTimeout(() => {
-        set({
-          gameOver: true,
-          winner: 'black',
-          isAiThinking: false,
-          aiTimeoutId: null
-        });
-      }, 10000) as unknown as number;
-      
-      setTimeout(() => {
-        // AI usually also passes if player passes
-        const randomPassOrPlay = Math.random();
-        
-        // Clear the timeout since we're making a decision
-        if (state.aiTimeoutId) {
-          clearTimeout(state.aiTimeoutId);
-        }
-        
-        if (randomPassOrPlay > 0.3) {
-          // AI passes as well
-          get().passTurn();
-        } else {
-          // AI makes a move sometimes even after player passes
-          const aiState = get();
-          const aiMove = generateAiMove(
-            aiState.board, 
-            aiState.previousBoard,
-            aiState.difficulty,
-            aiState.boardSize
-          );
-          
-          if (aiMove) {
-            const [aiX, aiY] = aiMove;
-            
-            // Create new board with AI move
-            const aiBoard = cloneBoard(aiState.board);
-            aiBoard[aiY][aiX] = 'white';
-            
-            // Find and remove captured stones
-            const aiCaptures = findCaptures(aiBoard, aiMove, 'white');
-            
-            // Update captures count
-            const newWhiteCapturesAfterAI = aiState.whiteCaptures + aiCaptures.length;
-            
-            // Remove captured stones from the board
-            aiCaptures.forEach(([cx, cy]) => {
-              aiBoard[cy][cx] = null;
-            });
-            
-            // Record the AI move
-            const aiMoveRecord: Move = {
-              color: 'white',
-              coordinate: aiMove,
-              captures: aiCaptures.length
-            };
-            
-            set({
-              board: aiBoard,
-              currentTurn: 'black',
-              whiteCaptures: newWhiteCapturesAfterAI,
-              previousTwoBoard: aiState.previousBoard,
-              previousBoard: aiState.board,
-              moveHistory: [...aiState.moveHistory, aiMoveRecord],
-              lastMove: aiMove,
-              isAiThinking: false,
-              aiTimeoutId: null
-            });
-          } else {
-            // AI couldn't find a good move, so it passes too
-            get().passTurn();
-          }
-        }
-      }, 1000);
-      
-      // Store the timeout ID
-      set({ aiTimeoutId });
+    // Unless that pass ended the game, the AI answers it
+    if (!get().gameOver) {
+      scheduleAiTurn(get, set);
     }
   },
   
@@ -375,6 +211,7 @@ export const useGameStore = create<GameState & {
     set({ 
       gameOver: true, 
       winner: 'white', // Player (black) resigns, so white (AI) wins
+      isAiThinking: false,
       aiTimeoutId: null
     });
   },
