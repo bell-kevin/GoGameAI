@@ -1,6 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
-import { scoreGame } from '../utils/gameLogic';
+import { scoreGame, KOMI } from '../utils/gameLogic';
 
 const GameStatus: React.FC = () => {
   const { 
@@ -8,13 +8,14 @@ const GameStatus: React.FC = () => {
     winner,
     showTerritory,
     territoryMap,
+    deadStones,
     board
   } = useGameStore();
   
   // Score the board with Chinese (area) rules while the territory is shown
   const calculateScore = () => {
     if (!showTerritory || !territoryMap) return null;
-    return scoreGame(board);
+    return scoreGame(board, KOMI, deadStones);
   };
   
   const score = calculateScore();
@@ -63,6 +64,12 @@ const GameStatus: React.FC = () => {
                   <span>Territory:</span>
                   <span>{score.black.territory}</span>
                 </div>
+                {score.black.dead > 0 && (
+                  <div className="flex justify-between">
+                    <span>Dead stones taken off:</span>
+                    <span>{score.black.dead}</span>
+                  </div>
+                )}
               </div>
             </div>
             
@@ -83,6 +90,12 @@ const GameStatus: React.FC = () => {
                   <span>Territory:</span>
                   <span>{score.white.territory}</span>
                 </div>
+                {score.white.dead > 0 && (
+                  <div className="flex justify-between">
+                    <span>Dead stones taken off:</span>
+                    <span>{score.white.dead}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Komi:</span>
                   <span>{score.white.komi}</span>
@@ -90,6 +103,12 @@ const GameStatus: React.FC = () => {
               </div>
             </div>
           </div>
+          
+          {gameOver && deadStones && (
+            <p className="mt-3 text-sm text-gray-600 text-center">
+              Faded stones are counted as dead. Tap a group to mark it dead or alive.
+            </p>
+          )}
           
           {/* Result visualization */}
           <div className="mt-4 pt-3 border-t">

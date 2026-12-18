@@ -30,6 +30,8 @@ export interface GameState {
   theme: Theme;
   aiTimeoutId: number | null;
   undoStack: Snapshot[];
+  // Stones counted as dead when a game ends by two passes (null otherwise)
+  deadStones: boolean[][] | null;
 }
 
 // The board as it stood before one of the player's moves, so Undo can go back to it

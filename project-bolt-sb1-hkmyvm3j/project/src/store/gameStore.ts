@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { BoardSize, Coordinate, Difficulty, GameState, Move, Snapshot, StoneColor } from '../types/game.ts';
-import { checkLegalMove, findCaptures, calculateTerritory, scoreGame } from '../utils/gameLogic.ts';
+import { checkLegalMove, findCaptures, findGroup, calculateTerritory, scoreGame, KOMI } from '../utils/gameLogic.ts';
+import { estimateDeadStones } from '../utils/playout.ts';
 import { generateAiMove } from '../utils/aiPlayer.ts';
 
 const createEmptyBoard = (size: BoardSize): StoneColor[][] => {
@@ -40,7 +41,8 @@ const initialState: GameState = {
   tutorialStep: 0,
   theme: prefersDarkTheme() ? 'dark' : 'light',
   aiTimeoutId: null,
-  undoStack: []
+  undoStack: [],
+  deadStones: null
 };
 
 const tutorialSteps = [
@@ -57,6 +59,7 @@ interface StoreActions {
   resetGame: (size?: BoardSize) => void;
   passTurn: () => void;
   undo: () => void;
+  toggleDeadGroup: (coordinate: Coordinate) => void;
   resign: () => void;
   setDifficulty: (difficulty: Difficulty) => void;
   toggleTerritoryView: () => void;
@@ -133,10 +136,12 @@ const playMove = (get: Get, set: Set, color: StoneColor, coordinate: Coordinate 
   });
 };
 
-// End the game after two passes and count it with area scoring
+// End the game after two passes and count it with area scoring, taking off
+// the stones that can't escape being captured
 const endByScore = (get: Get, set: Set) => {
   const state = get();
-  const score = scoreGame(state.board);
+  const deadStones = estimateDeadStones(state.board);
+  const score = scoreGame(state.board, KOMI, deadStones);
   
   if (state.aiTimeoutId) {
     clearTimeout(state.aiTimeoutId);
@@ -147,6 +152,7 @@ const endByScore = (get: Get, set: Set) => {
     winner: score.winner,
     territoryMap: score.map,
     showTerritory: true,
+    deadStones,
     isAiThinking: false,
     aiTimeoutId: null,
   });
@@ -231,7 +237,25 @@ export const useGameStore = create<Store>((set, get) => ({
       winner: null,
       showTerritory: false,
       territoryMap: null,
+      deadStones: null,
     });
+  },
+  
+  // After the count, tapping a group marks it dead or alive again if the
+  // guess was wrong, and the score follows
+  toggleDeadGroup: (coordinate: Coordinate) => {
+    const state = get();
+    if (!state.gameOver || !state.deadStones) return;
+    const [x, y] = coordinate;
+    if (!state.board[y][x]) return;
+    
+    const markDead = !state.deadStones[y][x];
+    const deadStones = state.deadStones.map(row => [...row]);
+    for (const [gx, gy] of findGroup(state.board, coordinate)) {
+      deadStones[gy][gx] = markDead;
+    }
+    const score = scoreGame(state.board, KOMI, deadStones);
+    set({ deadStones, winner: score.winner, territoryMap: score.map, showTerritory: true });
   },
   
   resign: () => {
