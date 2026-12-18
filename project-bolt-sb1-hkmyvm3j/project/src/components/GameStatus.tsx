@@ -1,56 +1,20 @@
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
+import { scoreGame } from '../utils/gameLogic';
 
 const GameStatus: React.FC = () => {
   const { 
     gameOver, 
     winner,
-    blackCaptures,
-    whiteCaptures,
     showTerritory,
     territoryMap,
     board
   } = useGameStore();
   
-  // Calculate territory if it's being shown
+  // Score the board with Chinese (area) rules while the territory is shown
   const calculateScore = () => {
     if (!showTerritory || !territoryMap) return null;
-    
-    let blackTerritory = 0;
-    let whiteTerritory = 0;
-    
-    territoryMap.forEach(row => {
-      row.forEach(cell => {
-        if (cell === 'black') blackTerritory++;
-        else if (cell === 'white') whiteTerritory++;
-      });
-    });
-    
-    // Count stones on the board
-    let blackStones = 0;
-    let whiteStones = 0;
-    
-    board.forEach(row => {
-      row.forEach(cell => {
-        if (cell === 'black') blackStones++;
-        else if (cell === 'white') whiteStones++;
-      });
-    });
-    
-    return {
-      black: {
-        territory: blackTerritory,
-        captures: blackCaptures,
-        stones: blackStones,
-        total: blackTerritory + blackCaptures
-      },
-      white: {
-        territory: whiteTerritory,
-        captures: whiteCaptures,
-        stones: whiteStones,
-        total: whiteTerritory + whiteCaptures
-      }
-    };
+    return scoreGame(board);
   };
   
   const score = calculateScore();
@@ -79,7 +43,7 @@ const GameStatus: React.FC = () => {
       
       {score && (
         <div className="bg-white rounded-lg shadow-md p-4 mb-8 overflow-hidden">
-          <h3 className="text-lg font-semibold mb-3 text-center">Score</h3>
+          <h3 className="text-lg font-semibold mb-3 text-center">Score (Chinese rules)</h3>
           
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -92,16 +56,12 @@ const GameStatus: React.FC = () => {
               </div>
               <div className="text-sm text-gray-600 space-y-1 pl-5">
                 <div className="flex justify-between">
-                  <span>Territory:</span>
-                  <span>{score.black.territory}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Captures:</span>
-                  <span>{score.black.captures}</span>
-                </div>
-                <div className="flex justify-between">
                   <span>Stones:</span>
                   <span>{score.black.stones}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Territory:</span>
+                  <span>{score.black.territory}</span>
                 </div>
               </div>
             </div>
@@ -116,16 +76,16 @@ const GameStatus: React.FC = () => {
               </div>
               <div className="text-sm text-gray-600 space-y-1 pl-5">
                 <div className="flex justify-between">
+                  <span>Stones:</span>
+                  <span>{score.white.stones}</span>
+                </div>
+                <div className="flex justify-between">
                   <span>Territory:</span>
                   <span>{score.white.territory}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Captures:</span>
-                  <span>{score.white.captures}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Stones:</span>
-                  <span>{score.white.stones}</span>
+                  <span>Komi:</span>
+                  <span>{score.white.komi}</span>
                 </div>
               </div>
             </div>

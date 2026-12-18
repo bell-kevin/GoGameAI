@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { BoardSize, Coordinate, Difficulty, GameState, Move, StoneColor } from '../types/game.ts';
-import { checkLegalMove, findCaptures, calculateTerritory } from '../utils/gameLogic.ts';
+import { checkLegalMove, findCaptures, calculateTerritory, scoreGame } from '../utils/gameLogic.ts';
 import { generateAiMove } from '../utils/aiPlayer.ts';
 
 const createEmptyBoard = (size: BoardSize): StoneColor[][] => {
@@ -47,7 +47,7 @@ const tutorialSteps = [
   "You'll play as Black, and the AI will play as White. Click on any intersection to place a stone.",
   "The goal is to surround territory and capture opponent's stones. Stones are captured when they have no empty spaces (liberties) adjacent to them.",
   "You can pass your turn if you don't want to make a move. Two consecutive passes end the game.",
-  "The score is calculated based on territory (empty spaces surrounded by your stones) and captured stones.",
+  "The game is scored with Chinese rules: your stones on the board plus the empty points you surround. White gets 7.5 points of komi for moving second.",
   "Let's start playing! Try placing your first stone near the center of the board."
 ];
 
@@ -119,12 +119,10 @@ const playMove = (get: Get, set: Set, color: StoneColor, coordinate: Coordinate 
   });
 };
 
-// End the game after two passes and count it
+// End the game after two passes and count it with area scoring
 const endByScore = (get: Get, set: Set) => {
   const state = get();
-  const territory = calculateTerritory(state.board);
-  const blackScore = territory.black + state.blackCaptures;
-  const whiteScore = territory.white + state.whiteCaptures;
+  const score = scoreGame(state.board);
   
   if (state.aiTimeoutId) {
     clearTimeout(state.aiTimeoutId);
@@ -132,8 +130,8 @@ const endByScore = (get: Get, set: Set) => {
   
   set({
     gameOver: true,
-    winner: blackScore > whiteScore ? 'black' : whiteScore > blackScore ? 'white' : null,
-    territoryMap: territory.map,
+    winner: score.winner,
+    territoryMap: score.map,
     showTerritory: true,
     isAiThinking: false,
     aiTimeoutId: null,
