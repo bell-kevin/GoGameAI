@@ -1,5 +1,13 @@
 import type { BoardSize, Coordinate, Difficulty, StoneColor } from '../types/game.ts';
-import { checkLegalMove, findCaptures, findGroup, getAdjacentIntersections, getEmptyIntersections } from './gameLogic.ts';
+import { KOMI, checkLegalMove, findCaptures, findGroup, getAdjacentIntersections, getEmptyIntersections } from './gameLogic.ts';
+import { readAhead } from './playout.ts';
+
+// How far Hard and Very hard read ahead: how many of the best-rated moves they
+// test with random games, and for how long.
+const READ_AHEAD = {
+  hard: { candidates: 5, budgetMs: 300 },
+  'very-hard': { candidates: 8, budgetMs: 700 },
+} as const;
 
 // Prioritize corners and edges for openings
 const getStrategicPoints = (boardSize: BoardSize): Coordinate[] => {
@@ -415,12 +423,23 @@ export const generateAiMove = (
     return topMoves[Math.floor(Math.random() * topMoves.length)].move;
   }
   
-  // For hard difficulty: pick randomly among top 20% moves
-  if (difficulty === 'hard') {
-    const topMoves = ratedMoves.slice(0, Math.max(1, Math.floor(ratedMoves.length * 0.2)));
-    return topMoves[Math.floor(Math.random() * topMoves.length)].move;
+  // Hard and Very hard: take or save stones straight away, otherwise read
+  // ahead among the best few moves that don't walk into atari
+  const best = ratedMoves[0];
+  const bestTactics = tactics.get(best.move)!;
+  if (bestTactics.captures > 0 || bestTactics.saved > 0) {
+    return best.move;
   }
   
-  // For very hard: pick the best move
-  return ratedMoves[0].move;
+  const { candidates: count, budgetMs } = READ_AHEAD[difficulty];
+  const candidates = ratedMoves
+    .filter(({ move }) => tactics.get(move)!.selfAtari === 0)
+    .slice(0, count)
+    .map(({ move }) => move);
+  
+  if (candidates.length <= 1) {
+    return candidates[0] ?? best.move;
+  }
+  
+  return readAhead(board, candidates, KOMI, budgetMs);
 };
