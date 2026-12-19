@@ -37,7 +37,7 @@ function App() {
       <footer className={`mt-12 text-center ${
         theme === 'dark' ? 'text-gray-400' : 'text-gray-500'
       } text-sm`}>
-        <p>© 2025 Go Game with AI</p>
+        <p>© {new Date().getFullYear()} Go Game with AI</p>
       </footer>
     </div>
   );

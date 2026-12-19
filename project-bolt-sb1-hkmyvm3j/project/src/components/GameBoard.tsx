@@ -146,6 +146,19 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
   };
   
   return (
+    <div className="flex flex-col items-center">
+    {/* "AI is thinking" sits above the board, so it never covers stones. The
+        row keeps its height when empty, so the board doesn't jump. */}
+    <div className="h-7 mb-2 flex items-center justify-center" aria-live="polite">
+      {isAiThinking && (
+        <p className={`text-sm px-3 py-0.5 rounded-full shadow-sm animate-pulse ${
+          theme === 'dark' ? 'bg-stone-800 text-white' : 'bg-white text-accent-primary'
+        }`}>
+          AI is thinking...
+        </p>
+      )}
+    </div>
+    
     <div 
       className={`relative ${boardSizeClass} ${
         theme === 'dark' 
@@ -180,16 +193,11 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
 
       `}</style>
       
-      {/* Loading overlay when AI is thinking */}
+      {/* Dim the board a little while the AI thinks */}
       {isAiThinking && (
-        <div className="absolute inset-0 bg-black/10 flex items-center justify-center z-10 rounded-xs">
-          <div className={`${
-            theme === 'dark' ? 'bg-stone-800 text-white' : 'bg-white text-accent-primary'
-          } px-4 py-2 rounded-md shadow-md`}>
-            <p className="animate-pulse">AI is thinking...</p>
-          </div>
-        </div>
+        <div className="absolute inset-0 bg-black/10 z-10 rounded-xs" />
       )}
+    </div>
     </div>
   );
 };
