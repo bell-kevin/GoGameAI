@@ -8,7 +8,7 @@ const Header: React.FC = () => {
   return (
     <header className={`w-full ${
       theme === 'dark' ? 'bg-stone-800' : 'bg-white'
-    } shadow-sm py-4 mb-6`}>
+    } shadow-xs py-4 mb-6`}>
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-center">
           <GitMerge size={28} className="text-accent-primary mr-2" />

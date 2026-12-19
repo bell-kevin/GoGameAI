@@ -151,7 +151,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
         theme === 'dark' 
           ? 'bg-board-dark border-board-border' 
           : 'bg-board-light border-board-border'
-      } border-4 rounded-sm shadow-lg grid`}
+      } border-4 rounded-xs shadow-lg grid`}
       style={{
         gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
         gridTemplateRows: `repeat(${boardSize}, 1fr)`,
@@ -182,7 +182,7 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
       
       {/* Loading overlay when AI is thinking */}
       {isAiThinking && (
-        <div className="absolute inset-0 bg-black bg-opacity-10 flex items-center justify-center z-10 rounded-sm">
+        <div className="absolute inset-0 bg-black/10 flex items-center justify-center z-10 rounded-xs">
           <div className={`${
             theme === 'dark' ? 'bg-stone-800 text-white' : 'bg-white text-accent-primary'
           } px-4 py-2 rounded-md shadow-md`}>
