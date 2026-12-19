@@ -1,6 +1,62 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-board-light: #e6c470;
+  --color-board-dark: #d5aa4c;
+  --color-board-border: #966f33;
+
+  --color-stone-black: #111111;
+  --color-stone-white: #f9f9f9;
+
+  --color-accent-primary: #8c6f3f;
+  --color-accent-secondary: #d8bf8a;
+  --color-accent-highlight: #f7cd57;
+  --color-accent-danger: #bf4342;
+
+  --shadow-stone: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-stone-highlight: 0 0 0 3px rgba(247, 205, 87, 0.6);
+
+  --animate-stone-place: stonePlaced 0.3s ease-out;
+  --animate-pulse-once: pulse 1s ease-in-out 1;
+
+  @keyframes stonePlaced {
+    0% {
+      transform: scale(0.6);
+      opacity: 0.6;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  /* Tailwind CSS v4 gives buttons the default cursor; keep the pointer
+     the game's buttons had with v3 */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 :root {
   font-synthesis: none;

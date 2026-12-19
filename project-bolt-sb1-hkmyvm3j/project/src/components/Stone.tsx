@@ -21,7 +21,7 @@ const Stone: React.FC<StoneProps> = ({ color, isLast, isDead = false, x, y, them
         shadow-stone transform -translate-x-1/2 -translate-y-1/2 
         top-1/2 left-1/2 animate-stone-place z-10
         ${isDead ? 'opacity-40' : ''}
-        ${isLast ? `ring-4 ${theme === 'dark' ? 'ring-amber-500' : 'ring-accent-highlight'} ring-opacity-60` : ''}
+        ${isLast ? `ring-4 ${theme === 'dark' ? 'ring-amber-500/60' : 'ring-accent-highlight/60'}` : ''}
       `}
       data-position={`${x},${y}`}
       data-dead={isDead || undefined}
@@ -36,8 +36,8 @@ const Stone: React.FC<StoneProps> = ({ color, isLast, isDead = false, x, y, them
       <div 
         className={`absolute inset-0 rounded-full ${
           color === 'black' 
-            ? 'bg-gradient-to-br from-gray-600 to-transparent opacity-30' 
-            : 'bg-gradient-to-br from-white to-transparent opacity-70'
+            ? 'bg-linear-to-br from-gray-600 to-transparent opacity-30' 
+            : 'bg-linear-to-br from-white to-transparent opacity-70'
         }`}
       />
     </div>
