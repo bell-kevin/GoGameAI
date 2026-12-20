@@ -3,6 +3,14 @@ import { BoardSize } from '../types/game';
 import Stone from './Stone';
 import { useGameStore } from '../store/gameStore';
 
+// Per board size: `floor` is the width it had on desktop before, `cap` the
+// largest it grows to on a big screen.
+const BOARD_SIDES: Record<number, { floor: number; cap: number }> = {
+  9: { floor: 360, cap: 560 },
+  13: { floor: 450, cap: 680 },
+  19: { floor: 600, cap: 760 },
+};
+
 interface GameBoardProps {
   boardSize: BoardSize;
 }
@@ -22,13 +30,13 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
     theme
   } = useGameStore();
   
-  const boardSizeClass = useMemo(() => {
-    switch (boardSize) {
-      case 9: return 'w-[280px] h-[280px] sm:w-[360px] sm:h-[360px]';
-      case 13: return 'w-[300px] h-[300px] sm:w-[390px] sm:h-[390px] md:w-[450px] md:h-[450px]';
-      case 19: return 'w-[320px] h-[320px] sm:w-[420px] sm:h-[420px] md:w-[520px] md:h-[520px] lg:w-[600px] lg:h-[600px]';
-      default: return 'w-[320px] h-[320px] sm:w-[420px] sm:h-[420px] md:w-[520px] md:h-[520px] lg:w-[600px] lg:h-[600px]';
-    }
+  // The board fills the screen width on a phone, leaving a small margin, and
+  // grows on a larger screen up to a cap that suits the board size. It also
+  // keeps the whole board in view on a tall screen, but never shrinks below
+  // the size it had on desktop before, so a short laptop screen loses nothing.
+  const boardSide = useMemo(() => {
+    const { floor, cap } = BOARD_SIDES[boardSize] ?? BOARD_SIDES[19];
+    return `min(calc(100vw - 1.5rem), max(${floor}px, calc(100vh - 7rem)), ${cap}px)`;
   }, [boardSize]);
   
   const handlePlaceStone = useCallback((x: number, y: number) => {
@@ -160,12 +168,14 @@ const GameBoard: React.FC<GameBoardProps> = ({ boardSize }) => {
     </div>
     
     <div 
-      className={`relative ${boardSizeClass} ${
+      className={`relative ${
         theme === 'dark' 
           ? 'bg-board-dark border-board-border' 
           : 'bg-board-light border-board-border'
       } border-4 rounded-xs shadow-lg grid`}
       style={{
+        width: boardSide,
+        height: boardSide,
         gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
         gridTemplateRows: `repeat(${boardSize}, 1fr)`,
       }}
