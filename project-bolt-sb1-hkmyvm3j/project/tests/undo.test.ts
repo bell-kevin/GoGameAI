@@ -36,8 +36,15 @@ test('undo steps back one move pair at a time', () => {
   store().placeStone([4, 4]);
   mock.timers.tick(1000);
   const afterFirst = store().board;
-  store().placeStone([2, 6]);
+  // The AI's answer is random and can land on any point, so play the second
+  // move on a point it didn't take.
+  const aiAnswer = store().moveHistory[1].coordinate;
+  const second = ([[2, 6], [6, 2]] as const).find(
+    ([a, b]) => !(aiAnswer && aiAnswer[0] === a && aiAnswer[1] === b),
+  )!;
+  store().placeStone([second[0], second[1]]);
   mock.timers.tick(1000);
+  assert.equal(store().moveHistory.length, 4, 'both move pairs were played');
 
   store().undo();
 
